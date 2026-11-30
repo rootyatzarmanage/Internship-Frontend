@@ -1,0 +1,63 @@
+/* ------------------------------------------------------------------
+   Platform Map: single token block. Swap the palette here only.
+   Hex values are read by Three.js at mount, so keep colours as hex.
+   Opacities are plain numbers (0 to 1).
+   ------------------------------------------------------------------ */
+.pm-root {
+  /* scene: black, with the site's brand blue #008cd2 as the accent */
+  --pm-sky: #030507;
+  --pm-ground: #05080c;
+  --pm-pad: #18232f;
+  --pm-road: #020304;
+  --pm-lane: #4a5a6c;
+  --pm-lawn: #10241c;
+  --pm-tree: #1f5c47;
+  --pm-car: #e4e9ef;
+  --pm-person: #e4e9ef;
+  --pm-window: #008cd2;
+  --pm-face-lo: #0f1823;
+  --pm-face-hi: #2b3f55;
+  --pm-edge: #9cc0e0;
+  --pm-edge-opacity: 0.9;
+  --pm-solar: #0b3350;
+  --pm-glass: #123f5e;
+  --pm-glass-opacity: 0.55;
+  --pm-glass-edge: #1fa8f0;
+
+  /* highlight + marker */
+  --pm-hl-fill: #008cd2;
+  --pm-hl-fill-opacity: 0.14;
+  --pm-hl-edge: #1fa8f0;
+  --pm-hl-plate-opacity: 0.25;
+  --pm-marker-fill: #06121b;
+  --pm-marker-edge: #1fa8f0;
+
+  /* card + text */
+  --pm-text: #1d2939;
+  --pm-muted: #667085;
+  --pm-accent: #008cd2;
+  --pm-card: #ffffff;
+  --pm-card-border: #e4e7ec;
+  --pm-dot: #d0d5dd;
+
+  position: relative;
+  font-family: var(--font-sans, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 300;
+  background: var(--pm-sky);
+  color: var(--pm-text);
+}
+
+/* radial vignette + fade into the page above and below */
+.pm-vignette {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  /* sides only: no top/bottom fade, so no light bands above and below the map */
+  background: radial-gradient(ellipse at 58% 50%, transparent 62%, color-mix(in srgb, var(--pm-sky) 75%, transparent) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-root * {
+    transition-duration: 0s !important;
+  }
+}

@@ -11,6 +11,7 @@ import Project from '../cards/project';
 import Stakeholders from '../cards/stakeholders';
 import Viewer from '../cards/viewer';
 import WhyYatzar from '../cards/why-yatzar';
+import  ConstructionCity from '../components/animations/PlatformMap';
 
 
 
@@ -29,6 +30,7 @@ export default function Landing() {
       <Project />
       <FrequentlyAsked />
       <CallToAction />
+      <ConstructionCity/>
     </div>
   )
 }
