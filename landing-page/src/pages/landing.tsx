@@ -30,7 +30,6 @@ export default function Landing() {
       <Project />
       <FrequentlyAsked />
       <CallToAction />
-      <ConstructionCity/>
     </div>
   )
 }

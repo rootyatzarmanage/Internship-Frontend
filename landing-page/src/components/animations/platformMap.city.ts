@@ -143,7 +143,7 @@ export function createCity(p: Palette, overrides: BlockOverride[] = [], seed = 1
   const unit = (x: number, y: number, z: number, s = 1) => box(0.55 * s, 0.28, 0.4 * s, x, y, z, "plain"); // rooftop AC
 
   // ---- ground, roads, lane dashes ----
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshLambertMaterial({ color: p.sky }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshBasicMaterial({ color: p.sky }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.7;
   group.add(ground);

@@ -5,9 +5,9 @@
    ------------------------------------------------------------------ */
 .pm-root {
   /* scene: black, with the site's brand blue #008cd2 as the accent */
-  --pm-sky: #030507;
-  --pm-ground: #05080c;
-  --pm-pad: #18232f;
+  --pm-sky: #171717;
+  --pm-ground: #171717;
+  --pm-pad: #171717;
   --pm-road: #020304;
   --pm-lane: #4a5a6c;
   --pm-lawn: #10241c;
@@ -32,28 +32,23 @@
   --pm-marker-fill: #06121b;
   --pm-marker-edge: #1fa8f0;
 
-  /* card + text */
-  --pm-text: #1d2939;
-  --pm-muted: #667085;
+  /* content panel + text (HUD / glass, not solid card) */
+  --pm-text: #e8eef5;
+  --pm-muted: #9aadc2;
   --pm-accent: #008cd2;
-  --pm-card: #ffffff;
-  --pm-card-border: #e4e7ec;
-  --pm-dot: #d0d5dd;
+  --pm-card: rgba(6, 12, 20, 0.55);
+  --pm-card-border: rgba(31, 168, 240, 0.18);
+  --pm-dot: rgba(255, 255, 255, 0.22);
 
   position: relative;
   font-family: var(--font-sans, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-weight: 300;
-  background: var(--pm-sky);
+  background: #171717;
   color: var(--pm-text);
 }
 
-/* radial vignette + fade into the page above and below */
-.pm-vignette {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  /* sides only: no top/bottom fade, so no light bands above and below the map */
-  background: radial-gradient(ellipse at 58% 50%, transparent 62%, color-mix(in srgb, var(--pm-sky) 75%, transparent) 100%);
+.pm-root canvas {
+  background: #171717;
 }
 
 @media (prefers-reduced-motion: reduce) {

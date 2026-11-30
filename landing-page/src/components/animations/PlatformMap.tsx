@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { SLIDES, type Zone } from "./platformMap.slides";
 import { createCity, mulberry32, readPalette } from "./platformMap.city";
 import { createCrane, FREE_HOOK_Y, JIB_LEN, CARGO_DROP } from "./platformMap.crane";
+import { SIDE_MQ, computeView, freeRect } from "./platformMap.layout";
 import "./platformMap.css";
 
 const AUTOPLAY_MS = 5000;
@@ -23,6 +24,18 @@ function usePrefersReducedMotion() {
     return () => mq.removeEventListener("change", on);
   }, []);
   return reduced;
+}
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatches(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [query]);
+  return matches;
 }
 
 /** Static isometric city shown when WebGL is unavailable. */
@@ -60,6 +73,10 @@ export default function PlatformMap() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const reduced = usePrefersReducedMotion();
+  const side = useMediaQuery(SIDE_MQ); // true: card left / map right. false: map on top / card bottom sheet
+  const sideRef = useRef(side);
+  const relayoutRef = useRef<(() => void) | null>(null);
+  sideRef.current = side;
   const [active, setActive] = useState(0);
   const [shown, setShown] = useState(0); // slide whose text is on screen
   const [fading, setFading] = useState(false);
@@ -112,21 +129,29 @@ export default function PlatformMap() {
     gsap.set([cardRef.current, mountRef.current], { opacity: 0 });
   }, []);
 
+  // re-fit the camera whenever the layout flips (card moves, free area changes)
+  useLayoutEffect(() => { relayoutRef.current?.(); }, [side]);
+
   // three.js scene
   useEffect(() => {
     const root = sectionRef.current!;
     const mount = mountRef.current!;
     const palette = readPalette(root);
+    const backgroundColor = new THREE.Color("#171717");
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({
+  alpha: false,
+  antialias: true,
+  powerPreference: "high-performance",
+});
     } catch {
       setNoGL(true);
       gsap.set([cardRef.current, mount], { opacity: 1 });
       return;
     }
-    renderer.setClearColor(palette.sky, 1);
+    renderer.setClearColor(backgroundColor, 1);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.setAttribute("aria-hidden", "true");
@@ -134,13 +159,15 @@ export default function PlatformMap() {
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(palette.sky, 85, 160);
+    scene.background = backgroundColor;
+    scene.fog = new THREE.Fog(backgroundColor, 85, 160);
     scene.add(new THREE.AmbientLight(0xffffff, 0.8));
 
     const sun = new THREE.DirectionalLight(0xffffff, 1.9);
     sun.position.set(-25, 65, 35);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const small = mount.clientWidth < 768;
+    sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 });
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
@@ -181,23 +208,29 @@ export default function PlatformMap() {
     camera.position.set(52, 44, 52);
     camera.lookAt(0, 0, 0);
 
+    // Fit the city into the part of the canvas the card does not cover, and centre it there.
     const resize = () => {
       const w = mount.clientWidth, h = mount.clientHeight;
       if (!w || !h) return;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(w, h, false);
-      const aspect = w / h;
-      const size = aspect > 1.3 ? Math.max(48, 108 / aspect) : Math.max(60, 70 / aspect); // keeps the whole map visible on narrow screens
-      camera.left = (-size * aspect) / 2; camera.right = (size * aspect) / 2;
-      camera.top = size / 2; camera.bottom = -size / 2;
-      const mobile = w < 768;
-      const offX = mobile ? 0 : -w * 0.07; // leave room for the card on desktop
-      const offY = mobile ? (cardRef.current?.offsetHeight ?? 0) * 0.5 : 0; // lift map above the sheet
-      camera.setViewOffset(w, h, offX, offY, w, h);
+      renderer.setSize(w, h);
+      const c = cardRef.current;
+      // offset* ignores the intro's transform animation, so the measurement is stable
+      const free = freeRect(
+        sideRef.current, w, h,
+        c ? { left: c.offsetLeft, top: c.offsetTop, width: c.offsetWidth, height: c.offsetHeight } : null,
+      );
+      const v = computeView(w, h, free);
+      camera.left = v.left; camera.right = v.right;
+      camera.top = v.top; camera.bottom = v.bottom;
+      camera.setViewOffset(w, h, v.offX, v.offY, w, h);
       camera.updateProjectionMatrix();
     };
+    relayoutRef.current = resize;
     const ro = new ResizeObserver(resize);
     ro.observe(mount);
+    if (cardRef.current) ro.observe(cardRef.current); // text wrap / font load / layout flip changes the card
+    window.addEventListener("resize", resize);
     resize();
 
     const keys = ["x", "z", "w", "d", "h"] as const;
@@ -325,15 +358,14 @@ export default function PlatformMap() {
       if (introDone) return;
       introDone = true;
       if (reducedRef.current) return;
-      const mobile = window.innerWidth < 768;
-      gsap.fromTo(cardRef.current, { opacity: 0, ...(mobile ? { y: 40 } : { x: -40 }) },
+      gsap.fromTo(cardRef.current, { opacity: 0, ...(sideRef.current ? { x: -40 } : { y: 40 }) },
         { opacity: 1, x: 0, y: 0, duration: 0.6, ease: "power3.out", clearProps: "transform" });
       gsap.to(mount, { opacity: 1, duration: 1, ease: "power2.out" });
     }, { threshold: 0.15 });
     io.observe(root);
 
     return () => {
-      stop(); io.disconnect(); ro.disconnect();
+      stop(); io.disconnect(); ro.disconnect(); window.removeEventListener("resize", resize); relayoutRef.current = null;
       mount.removeEventListener("pointermove", aim);
       mount.removeEventListener("pointerdown", aim);
       mount.removeEventListener("pointerleave", onLeave);
@@ -365,8 +397,6 @@ export default function PlatformMap() {
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
   };
 
-  const slide = SLIDES[shown];
-
   return (
     <section
       ref={sectionRef}
@@ -381,34 +411,47 @@ export default function PlatformMap() {
       <div ref={mountRef} className="absolute inset-0" style={{ touchAction: "pan-y" }}>
         {noGL && <StaticCity />}
       </div>
-      <div className="pm-vignette" />
 
       <div
         ref={cardRef}
         onFocus={() => setFocused(true)}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocused(false); }}
-        className="absolute inset-x-0 bottom-0 z-10 border border-[color:var(--pm-card-border)] bg-[color:var(--pm-card)] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.06)] md:inset-x-auto md:bottom-auto md:left-[8.333vw] md:top-[9%] md:w-[360px] md:rounded-lg md:p-7"
+        className={`absolute z-10 ${
+          side
+            ? "left-0 top-[9%] w-[clamp(260px,32vw,340px)]"
+            : "inset-x-0 bottom-0 max-w-[560px] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        }`}
+        style={{ textShadow: "0 1px 12px rgba(0,0,0,0.55), 0 0 24px rgba(0,0,0,0.35)" }}
       >
-        <div className="mb-5 flex items-baseline justify-between text-[13px] tabular-nums text-[color:var(--pm-muted)]">
-          <span aria-label={`Slide ${active + 1} of ${total}`}>
-            <span className="font-medium text-[color:var(--pm-text)]">{pad2(active + 1)}</span> / {pad2(total)}
+        {/* Every slide's text is stacked in one grid cell (inactive ones invisible), so the card
+            is always as tall as the longest slide and neither the card nor the map jumps on change. */}
+        <div className="mb-4 flex items-start justify-between gap-3 text-[13px] tabular-nums text-[color:var(--pm-muted)]">
+          <span aria-label={`Slide ${active + 1} of ${total}`} className="shrink-0">
+            <span className="font-medium text-[color:var(--pm-text)]">{pad2(active + 1)}</span>
+            <span className="opacity-50"> / {pad2(total)}</span>
           </span>
-          <span className="min-h-[18px]" style={{ opacity: fading ? 0 : 1, transition: reduced ? "none" : `opacity ${FADE_MS}ms ease` }}>
-            {slide.tag}
+          <span className="grid text-right tracking-wide" style={{ opacity: fading ? 0 : 1, transition: reduced ? "none" : `opacity ${FADE_MS}ms ease` }}>
+            {SLIDES.map((s, i) => (
+              <span key={s.id} aria-hidden={i !== shown} className={`col-start-1 row-start-1 ${i === shown ? "" : "invisible"}`}>{s.tag}</span>
+            ))}
           </span>
         </div>
 
         <div
           aria-live="polite"
           aria-atomic="true"
-          className="min-h-[112px]"
+          className="grid"
           style={{ opacity: fading ? 0 : 1, transition: reduced ? "none" : `opacity ${FADE_MS}ms ease` }}
         >
-          <h2 className="text-[26px] font-medium leading-[1.2] text-[color:var(--pm-text)]">{slide.title}</h2>
-          <p className="mt-3 text-[15px] font-light leading-[1.6] text-[color:var(--pm-muted)]">{slide.body}</p>
+          {SLIDES.map((s, i) => (
+            <div key={s.id} aria-hidden={i !== shown} className={`col-start-1 row-start-1 ${i === shown ? "" : "invisible"}`}>
+              <h2 className="text-[22px] font-medium leading-[1.2] tracking-tight text-[color:var(--pm-text)] sm:text-[26px]">{s.title}</h2>
+              <p className="mt-3 text-[14px] font-light leading-[1.6] text-[color:var(--pm-muted)] sm:text-[15px] sm:leading-[1.65]">{s.body}</p>
+            </div>
+          ))}
         </div>
 
-        <div className="mt-6 flex items-center gap-4 border-t border-[color:var(--pm-card-border)] pt-4">
+        <div className="mt-6 flex items-center gap-4">
           <div className="flex flex-1 items-center gap-1">
             {SLIDES.map((s, i) => (
               <button
@@ -420,7 +463,7 @@ export default function PlatformMap() {
                 className={`group flex h-6 flex-1 items-center ${focusRing}`}
               >
                 <span
-                  className="block h-[2px] w-full transition-colors duration-200 group-hover:bg-[color:var(--pm-accent)]"
+                  className="block h-[2px] w-full rounded-full transition-colors duration-200 group-hover:bg-[color:var(--pm-accent)]"
                   style={{ background: i === active ? "var(--pm-accent)" : "var(--pm-dot)" }}
                 />
               </button>
@@ -433,7 +476,7 @@ export default function PlatformMap() {
                 type="button"
                 onClick={() => go(d)}
                 aria-label={label}
-                className={`flex h-9 w-9 items-center justify-center rounded-md border border-[color:var(--pm-card-border)] text-[color:var(--pm-text)] transition-colors hover:border-[color:var(--pm-accent)] hover:bg-[color:var(--pm-accent)] hover:text-white ${focusRing}`}
+                className={`flex h-10 w-10 items-center justify-center rounded-lg md:h-9 md:w-9 border border-white/15 bg-white/5 text-[color:var(--pm-text)] transition-colors hover:border-[color:var(--pm-accent)] hover:bg-[color:var(--pm-accent)] hover:text-white ${focusRing}`}
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d={path} />
