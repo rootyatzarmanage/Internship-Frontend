@@ -125,10 +125,7 @@ export default function Signup() {
             <p className='mb-5 text-sm text-white/85 sm:text-base'>
               Already have an account?{' '}
               <Link
-                to='/sign-in'
-                search={
-                  search.redirect ? { redirect: search.redirect } : undefined
-                }
+                to='/login'
                 className='cursor-pointer text-[#00aeef] transition hover:underline'
               >
                 Log In Instead

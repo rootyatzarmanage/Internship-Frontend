@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactElement } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 import { SLIDES, type Zone } from "./platformMap.slides";
@@ -44,7 +45,7 @@ function StaticCity() {
   const s = 12, gap = 1.25, n = 9;
   const P = (x: number, y: number, z: number) =>
     `${((x - z) * s * 0.866).toFixed(1)},${(((x + z) * 0.5 - y) * s).toFixed(1)}`;
-  const boxes: JSX.Element[] = [];
+  const boxes: ReactElement[] = [];
   for (let sum = 0; sum < n * 2 - 1; sum++) {
     for (let i = 0; i < n; i++) {
       const j = sum - i;

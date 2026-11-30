@@ -382,14 +382,14 @@ export default function ForgotPassword() {
 
             {step === 'done' && (
               <div className="mt-6 sm:mt-8">
-                <Link to="/sign-in" className={buttonClass}>Return to sign in</Link>
+                <Link to="/login" className={buttonClass}>Return to sign in</Link>
               </div>
             )}
 
             {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</p>}
             {step !== 'done' && (
               <p className="mt-6 text-center text-sm text-white/80">
-                Remembered your password? <Link to="/sign-in" className="cursor-pointer text-[#00aeef] transition hover:underline">Back to sign in</Link>
+                Remembered your password? <Link to="/login" className="cursor-pointer text-[#00aeef] transition hover:underline">Back to sign in</Link>
               </p>
             )}
           </section>

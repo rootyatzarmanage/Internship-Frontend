@@ -4,79 +4,9 @@ import { useAuthStore } from '@/stores/auth-store';
 import type { PricingConfig } from '@/features/pricing/types';
 import { normalizePricing, vis, savAmt, fmtN } from '@/features/pricing/utils';
 
-type BillingCycle = 'yearly' | 'half-yearly'
-
-type Plan = {
-  name: string
-  description: string
-  tier: string
-  yearlyPrice: number
-  halfYearlyPrice: number
-  features: string[]
-  buttonLabel: string
-  featured?: boolean
-}
-
 const handleBookDemo = () => {
   document.getElementById('book-demo')?.scrollIntoView({ behavior: 'smooth' })
 }
-
-const plans: Plan[] = [
-  {
-    name: 'PIM',
-    description: 'For growing BIM teams managing multiple projects.',
-    tier: 'Professional',
-    yearlyPrice: 100000,
-    halfYearlyPrice: 60000,
-    features: [
-      '1 (shared) workspace',
-      'Unlimited projects',
-      'Unlimited users',
-      '100 GB storage',
-      'Everything in Free',
-      '4D scheduling',
-      'Scope management',
-      'Cost module',
-    ],
-    buttonLabel: 'Choose PIM',
-  },
-  {
-    name: 'AIM',
-    description: 'Full BIM suite for large scale construction operations.',
-    tier: 'Professional',
-    yearlyPrice: 100000,
-    halfYearlyPrice: 60000,
-    features: [
-      '1 (shared) workspace',
-      'Unlimited projects',
-      'Unlimited users',
-      '100 GB storage',
-      'Everything in Free',
-      '5D cost management',
-      'Clash detection',
-      'API access',
-    ],
-    buttonLabel: 'Choose AIM',
-  },
-  {
-    name: 'PIM + AIM',
-    description: 'Full BIM suite for large scale construction operations.',
-    tier: 'Max',
-    yearlyPrice: 200000,
-    halfYearlyPrice: 120000,
-    features: [
-      '1 (shared) workspace',
-      'Unlimited projects',
-      'Unlimited users',
-      '100 GB storage',
-      'Everything in PIM and AIM',
-      '5D cost management',
-      'Clash detection',
-      'API access',
-    ],
-    buttonLabel: 'Choose PIM + AIM',
-  },
-]
 
 const freeFeatures = [
   '1 (shared) workspace',
@@ -87,35 +17,6 @@ const freeFeatures = [
   'IFC viewer',
   'BCF export',
   'Team management',
-]
-
-const comparisonRows: { feature: string; values: (string | boolean)[] }[] = [
-  {
-    feature: 'Workspace',
-    values: ['1 shared', '1 shared', '1 shared', '1 shared'],
-  },
-  {
-    feature: 'Projects',
-    values: ['1 PIM + 1 AIM', 'Unlimited', 'Unlimited', 'Unlimited'],
-  },
-  {
-    feature: 'Members',
-    values: ['Up to 5', 'Unlimited', 'Unlimited', 'Unlimited'],
-  },
-  { feature: 'Storage', values: ['2 GB', '100 GB', '100 GB', '100 GB'] },
-  {
-    feature: 'CDE (Common Data Environment)',
-    values: [true, true, true, true],
-  },
-  { feature: 'IFC Viewer', values: [true, true, true, true] },
-  { feature: 'BCF Export', values: [true, true, true, true] },
-  { feature: 'Team Management', values: [true, true, true, true] },
-  { feature: '4D Scheduling', values: [false, true, false, true] },
-  { feature: 'Scope Management', values: [false, true, false, true] },
-  { feature: 'Cost Module', values: [false, true, false, true] },
-  { feature: '5D Cost Management', values: [false, false, true, true] },
-  { feature: 'Clash Detection', values: [false, false, true, true] },
-  { feature: 'API Access', values: [false, false, true, true] },
 ]
 
 const pricingFaqs = [
@@ -145,36 +46,6 @@ const pricingFaqs = [
       'Yatzar Manage is designed with Indian project, procurement and commercial workflows in mind, including GST, TDS and MSME handling in procurement and payment.',
   },
 ]
-
-function formatPrice(price: number) {
-  return new Intl.NumberFormat('en-IN').format(price)
-}
-
-function FeatureList({ features }: { features: string[] }) {
-  return (
-    <ul className='flex flex-col gap-3 p-2 text-base leading-6 text-white/90 lg:text-base'>
-      {features.map((feature) => (
-        <li key={feature} className='flex items-start gap-3'>
-          <svg
-            className='mt-1 h-5 w-6 shrink-0'
-            viewBox='0 0 20 20'
-            fill='none'
-            aria-hidden='true'
-          >
-            <path
-              d='M2.5 10.5 7.2 15 17.5 4.5'
-              stroke='#00AEEF'
-              strokeWidth='1.5'
-              strokeLinecap='round'
-              strokeLinejoin='round'
-            />
-          </svg>
-          <span>{feature}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 export default function Pricing() {
   const [config, setConfig] = useState<PricingConfig | null>(null)
@@ -264,17 +135,13 @@ export default function Pricing() {
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0]
   const isYearly = activeTab.label.toLowerCase().includes('yearly') && !activeTab.label.toLowerCase().includes('half')
 
-  const halfYearlyTab =
-    tabs.find((t) => t.label.toLowerCase().includes('half')) || tabs[0]
-  const yearlyTab = tabs.find((t) => t.label.toLowerCase().includes('yearly') && !t.label.toLowerCase().includes('half')) || tabs[1] || tabs[0]
-
   const choosePimPlan = () => {
     const destination = 'workspace-admin/billing/upgrade?type=pim'
     if (user && user.exp * 1000 > Date.now()) {
       window.location.assign(destination)
       return
     }
-    window.location.assign('/sign-in')
+    window.location.assign('/login')
   }
 
   const curSymbol = config.cur || '₹'

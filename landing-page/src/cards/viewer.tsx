@@ -1,11 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import Construction from '../components/animations/PlatformMap'
 
 export default function Viewer() {
-  const [fullscreen, setFullscreen] = useState(false)
-  const [modelLoaded, setModelLoaded] = useState(false)
   const modelContainerRef = useRef<HTMLDivElement>(null)
-  const modelViewerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     const container = modelContainerRef.current
@@ -22,14 +19,10 @@ export default function Viewer() {
     modelViewer.style.width = '100%'
     modelViewer.style.height = '100%'
     modelViewer.style.display = 'block'
-    modelViewer.addEventListener('load', () => setModelLoaded(true))
-    modelViewer.addEventListener('error', () => setModelLoaded(false))
-    modelViewerRef.current = modelViewer
     container.appendChild(modelViewer)
 
     return () => {
       modelViewer.remove()
-      modelViewerRef.current = null
     }
   }, [])
 
