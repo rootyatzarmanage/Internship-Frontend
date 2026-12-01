@@ -5,25 +5,33 @@ const stats = [
   {
     value: '57%',
     size: 10,
-    filled: 57,
-    upTo: 57,
     description: 'of the yearly cost of lost and re-entered information arises in operation, after handover.',
   },
   {
     value: '2/3',
     size: 9,
-    filled: 54,
-    upTo: 54,
     description: 'of the cost of poor data exchange falls on owners and operators.',
   },
   {
     value: '60-80%',
     size: 10,
-    filled: 60,
-    upTo: 80,
     description: 'of a building’s life cycle cost is operation and maintenance.',
   },
 ]
+
+function getUnits(value: string, size: number) {
+  const total = size * size
+  const toUnits = (share: number) => Math.round(share * total)
+
+  if (value.includes('/')) {
+    const [top, bottom] = value.split('/').map(Number)
+    const units = toUnits(top / bottom)
+    return { filled: units, upTo: units }
+  }
+
+  const [low, high = low] = value.replace(/%/g, '').split(/[-–]/).map(Number)
+  return { filled: toUnits(low / 100), upTo: toUnits(high / 100) }
+}
 
 const styles = `
 .sp-unit { opacity: 0; transform: translateY(-12px); }
@@ -134,7 +142,7 @@ function SiteStat({ stat }: { stat: (typeof stats)[number] }) {
 
   return (
     <article ref={ref} data-on={on} className="sp-card mx-auto flex w-full max-w-[420px] flex-col items-center text-center">
-      <SitePlan size={stat.size} filled={stat.filled} upTo={stat.upTo} />
+      <SitePlan size={stat.size} {...getUnits(stat.value, stat.size)} />
       <p className="sp-number mt-8 text-5xl font-bold leading-none tracking-tight text-[#08a9ed] sm:text-6xl">{stat.value}</p>
       <p className="mt-5 max-w-[360px] text-lg leading-[1.65] text-white/90">{stat.description}</p>
     </article>
