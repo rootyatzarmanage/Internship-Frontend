@@ -1,8 +1,8 @@
 export const SIDE_MQ = "(min-width: 1200px) and (orientation: landscape)";
 
 /** World-space size (projected, in scene units) that must stay visible. */
-export const FIT_W = 78; // all zones + most of the city, with room for the crane jib
-export const FIT_H = 52; // crane mast top to the lowest building
+export const FIT_W = 92; 
+export const FIT_H = 52; 
 
 const GAP = 16; // px between card and map
 const MIN_FREE = 120; // px; below this the free rect is considered degenerate

@@ -1,134 +1,149 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 
+// size: units per side. filled: solid units. upTo: solid + faded units (used for a range).
 const stats = [
   {
     value: '57%',
+    size: 10,
+    filled: 57,
+    upTo: 57,
     description: 'of the yearly cost of lost and re-entered information arises in operation, after handover.',
   },
   {
     value: '2/3',
+    size: 9,
+    filled: 54,
+    upTo: 54,
     description: 'of the cost of poor data exchange falls on owners and operators.',
   },
   {
     value: '60-80%',
+    size: 10,
+    filled: 60,
+    upTo: 80,
     description: 'of a building’s life cycle cost is operation and maintenance.',
   },
 ]
 
-// Animation timeline: blueprint (0s) → cement (0.7s) → brick (2.1s) → lights (3.3s)
 const styles = `
-.bs-base, .bs-fx { transition: opacity .3s; }
-.bs-fx { opacity: 0; }
-[data-on="true"] .bs-base { opacity: 0; }
-[data-on="true"] .bs-fx { opacity: 1; }
+.sp-unit { opacity: 0; transform: translateY(-12px); }
+[data-on="true"] .sp-unit {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity .35s ease-out, transform .45s cubic-bezier(.3, 1.4, .5, 1);
+  transition-delay: var(--delay);
+}
 
-.bs-line { stroke-dasharray: 600; stroke-dashoffset: 600; }
-[data-on="true"] .bs-line { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s ease-out; }
+.sp-lift { transition: transform .2s ease-out, filter .2s ease-out; }
+.sp-card, .sp-number { transition: opacity .3s, transform .3s; }
 
-.bs-cement { transform: translateY(130%); }
-[data-on="true"] .bs-cement { transform: translateY(0); transition: transform 1.3s ease-out .7s; }
+/* Hover effects, only for devices with a mouse or trackpad */
+@media (hover: hover) {
+  /* 1. A wave runs across the hovered plot */
+  .sp-card:hover .sp-wave { animation: sp-wave .6s ease-in-out; animation-delay: var(--wave); }
+  /* 2. The unit under the cursor lifts and brightens */
+  .sp-unit:hover .sp-lift { transform: translateY(-9px); filter: brightness(1.35); }
+  /* 3. The number rises and the other plots dim */
+  .sp-card:hover .sp-number { transform: translateY(-4px); }
+  .sp-grid:has(.sp-card:hover) .sp-card:not(:hover) { opacity: .35; }
+}
 
-.bs-brick, .bs-light { clip-path: inset(100% 0 0 0); }
-[data-on="true"] .bs-brick { clip-path: inset(0 0 0 0); transition: clip-path 1s steps(8) 2.1s; }
-[data-on="true"] .bs-light { clip-path: inset(0 0 0 0); transition: clip-path 1.1s steps(7) 3.3s; }
+@keyframes sp-wave {
+  50% { transform: translateY(-7px); filter: brightness(1.25); }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .bs-base, .bs-fx, .bs-line, .bs-cement, .bs-brick, .bs-light { transition: none !important; }
-  [data-on="true"] .bs-base { opacity: 1; }
-  [data-on="true"] .bs-fx { opacity: 0; }
+  .sp-unit { opacity: 1; transform: none; transition: none !important; }
+  .sp-card:hover .sp-wave { animation: none; }
+  .sp-card:hover .sp-number, .sp-unit:hover .sp-lift { transform: none; }
+  .sp-lift, .sp-card, .sp-number { transition: none; }
 }
 `
 
-function BuildNumber({ value, active }: { value: string; active: boolean }) {
-  const id = useId().replace(/:/g, '')
-  const text = { x: 0, y: '88%' }
+function SitePlan({ size, filled, upTo }: { size: number; filled: number; upTo: number }) {
+  const centerX = 110
+  const half = 100 / size // half the width of one grid cell
+  const unit = half * 0.8 // half the width of one unit
+  const depth = 7
 
   return (
-    <svg
-      aria-hidden="true"
-      data-on={active}
-      className="block h-[60px] w-full overflow-visible text-6xl font-bold tracking-tight sm:h-[68px] sm:text-[68px]"
-    >
-      <defs>
-        <pattern id={`${id}-cement`} width="14" height="14" patternUnits="userSpaceOnUse">
-          <rect width="14" height="14" fill="#8f8d86" />
-          <circle cx="3" cy="4" r="1.8" fill="#bcbab2" />
-          <circle cx="10" cy="10" r="2.2" fill="#6f6d67" />
-        </pattern>
-        <pattern id={`${id}-brick`} width="20" height="14" patternUnits="userSpaceOnUse">
-          <rect width="20" height="14" fill="#08a9ed" />
-          <path d="M0 .5H20M0 7.5H20M5 0V7M15 7V14" stroke="#0c4a6e" strokeWidth="1.5" />
-        </pattern>
-        <pattern id={`${id}-light`} width="8" height="10" patternUnits="userSpaceOnUse">
-          <rect width="8" height="10" fill="#075985" />
-          <rect x="1.5" y="2" width="5" height="6" fill="#ffe29a" />
-        </pattern>
-        <clipPath id={`${id}-clip`}>
-          <text {...text}>{value}</text>
-        </clipPath>
-      </defs>
+    <svg viewBox="0 0 220 144" className="block h-auto w-full" aria-hidden="true">
+      {/* Ground slab */}
+      <polygon points="110,18 218,72 110,126 2,72" fill="none" stroke="#5b5b63" />
+      <polygon points="2,72 110,126 110,138 2,84" fill="#888780" fillOpacity=".25" />
+      <polygon points="110,126 218,72 218,84 110,138" fill="#888780" fillOpacity=".14" />
 
-      <text {...text} className="bs-base" fill="#08a9ed">{value}</text>
+      {Array.from({ length: size * size }, (_, i) => {
+        const row = Math.floor(i / size)
+        const col = i % size
+        const x = centerX + (col - row) * half
+        const y = 22 + (col + row) * (half / 2) + half / 2
+        const e = unit / 2
 
-      <g className="bs-fx">
-        <g clipPath={`url(#${id}-clip)`}>
-          <g className="bs-cement">
-            <path
-              d="M-20 8Q5 0 30 8T80 8T130 8T180 8T230 8T280 8T330 8T380 8V100H-20Z"
-              fill={`url(#${id}-cement)`}
-            />
+        return (
+          <g key={i}>
+            <polygon points={`${x},${y - e} ${x + unit},${y} ${x},${y + e} ${x - unit},${y}`} fill="none" stroke="#2e2e33" />
+
+            {i < upTo && (
+              <g className="sp-unit" style={{ transitionDelay: `${i * 18}ms` }}>
+                {/* Invisible, still target so the lifted unit doesn't flicker */}
+                <polygon
+                  points={`${x},${y - e - depth} ${x + unit},${y - depth} ${x + unit},${y} ${x},${y + e} ${x - unit},${y} ${x - unit},${y - depth}`}
+                  fill="transparent"
+                />
+                <g className="sp-wave" style={{ '--wave': `${(row + col) * 35}ms` } as CSSProperties}>
+                  <g className="sp-lift">
+                    <g opacity={i < filled ? 1 : 0.35}>
+                      <polygon points={`${x - unit},${y - depth} ${x},${y + e - depth} ${x},${y + e} ${x - unit},${y}`} fill="#0369a1" />
+                      <polygon points={`${x},${y + e - depth} ${x + unit},${y - depth} ${x + unit},${y} ${x},${y + e}`} fill="#075985" />
+                      <polygon points={`${x},${y - e - depth} ${x + unit},${y - depth} ${x},${y + e - depth} ${x - unit},${y - depth}`} fill="#38bdf8" />
+                    </g>
+                  </g>
+                </g>
+              </g>
+            )}
           </g>
-        </g>
-        <g className="bs-brick">
-          <text {...text} fill={`url(#${id}-brick)`}>{value}</text>
-        </g>
-        <g className="bs-light">
-          <text {...text} fill={`url(#${id}-light)`}>{value}</text>
-        </g>
-        <text {...text} className="bs-line" fill="none" stroke="#7dd3fc" strokeWidth="1.2">{value}</text>
-      </g>
+        )
+      })}
     </svg>
   )
 }
 
-export default function Information() {
-  const sectionRef = useRef<HTMLElement>(null)
-  const [scrollActive, setScrollActive] = useState<string | null>(null)
-  const [hoverActive, setHoverActive] = useState<string | null>(null)
+function SiteStat({ stat }: { stat: (typeof stats)[number] }) {
+  const ref = useRef<HTMLElement>(null)
+  const [on, setOn] = useState(false)
 
   useEffect(() => {
-    const section = sectionRef.current
-    if (!section || !('IntersectionObserver' in window)) return
-
-    let timer: number | undefined
-    let cancelled = false
-    const playNext = (index: number) => {
-      if (cancelled || index >= stats.length) return
-
-      const value = stats[index].value
-      setScrollActive(value)
-      timer = window.setTimeout(() => {
-        setScrollActive((current) => (current === value ? null : current))
-        timer = window.setTimeout(() => playNext(index + 1), 300)
-      }, 4400)
+    const element = ref.current
+    if (!element) return
+    if (!('IntersectionObserver' in window)) {
+      setOn(true)
+      return
     }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-
-      observer.disconnect()
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) playNext(0)
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' })
-
-    observer.observe(section)
-    return () => {
-      cancelled = true
-      observer.disconnect()
-      if (timer !== undefined) window.clearTimeout(timer)
-    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        setOn(true)
+        observer.disconnect()
+      },
+      { threshold: 0.35 },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [])
 
   return (
-    <section ref={sectionRef} id="information-problem" className="bg-[#0a0a0a] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24 2xl:px-0">
+    <article ref={ref} data-on={on} className="sp-card mx-auto flex w-full max-w-[420px] flex-col items-center text-center">
+      <SitePlan size={stat.size} filled={stat.filled} upTo={stat.upTo} />
+      <p className="sp-number mt-8 text-5xl font-bold leading-none tracking-tight text-[#08a9ed] sm:text-6xl">{stat.value}</p>
+      <p className="mt-5 max-w-[360px] text-lg leading-[1.65] text-white/90">{stat.description}</p>
+    </article>
+  )
+}
+
+export default function Information() {
+  return (
+    <section id="information-problem" className="bg-[#0a0a0a] px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24 2xl:px-0">
       <style>{styles}</style>
       <div className="mx-auto w-full max-w-[1600px]">
         <p className="mb-8 text-base uppercase tracking-wide text-[#08b5f5]">The information problem</p>
@@ -139,24 +154,9 @@ export default function Information() {
           Many teams create information, in many tools, and much of it is lost at handover. Yatzar Manage carries it forward into the working life of the asset.
         </p>
 
-        <div className="mt-20 grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-12">
+        <div className="sp-grid mx-auto mt-20 grid max-w-[1600px] grid-cols-1 gap-16 lg:grid-cols-3 lg:gap-10">
           {stats.map((stat) => (
-            <article
-              key={stat.value}
-              tabIndex={0}
-              className="cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-[#08a9ed]"
-              onPointerEnter={(event) => event.pointerType !== 'touch' && setHoverActive(stat.value)}
-              onPointerLeave={(event) => event.pointerType !== 'touch' && setHoverActive(null)}
-              onPointerUp={(event) => event.pointerType === 'touch' && setHoverActive((current) => (current === stat.value ? null : stat.value))}
-              onFocus={(event) => event.currentTarget.matches(':focus-visible') && setHoverActive(stat.value)}
-              onBlur={() => setHoverActive(null)}
-            >
-              <p className="leading-none">
-                <span className="sr-only">{stat.value}</span>
-                <BuildNumber value={stat.value} active={scrollActive === stat.value || hoverActive === stat.value} />
-              </p>
-              <p className="mt-7 max-w-[470px] text-xl leading-[1.65] text-white/90">{stat.description}</p>
-            </article>
+            <SiteStat key={stat.value} stat={stat} />
           ))}
         </div>
       </div>
