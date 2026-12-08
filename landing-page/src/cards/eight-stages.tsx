@@ -18,7 +18,7 @@ const S: StageRow[] = [
   ['Renew', 'Recover & reintegrate', ['Condition', 'Lifecycle plan', 'Refurbish'], 'The asset is refreshed and the loop restarts.'],
 ]
 
-const GAP = 3500
+const GAP = 2200 // time on each stage, in ms
 const FH = 122
 /* same breakpoint as the Platform section (Tailwind `lg`) */
 const LAYOUT_BREAKPOINT = 1024
@@ -149,7 +149,7 @@ function bld(b: number) {
 const WORLD_HTML =
   bld(0) +
   `<g transform="translate(740 0)">${bld(1)}</g>` +
-  r(0, 562, 1400, 44, 'soil') + l(0, 548, 40, 548, 'hv') + l(600, 548, 780, 548, 'hv') + l(1340, 548, 1400, 548, 'hv') +
+  r(-60, 562, 1460, 44, 'soil') + l(-60, 548, 40, 548, 'hv') + l(600, 548, 780, 548, 'hv') + l(1340, 548, 1400, 548, 'hv') +
   /* record continuity: PIM handover -> AIM */
   pa('M600 494H690V128H778', 'bl flow link') + pa('M770 122l8 6-8 6', 'bl link')
 
@@ -157,6 +157,8 @@ const WORLD_HTML =
 /* Styles (scoped under .eo so nothing leaks into the host page)       */
 /* The section is always black, like Platform, so only dark values.    */
 /* The font is inherited from the site (no extra font import).         */
+/* Animations always run: prefers-reduced-motion is intentionally      */
+/* not honoured here.                                                  */
 /* ------------------------------------------------------------------ */
 
 const CSS = `
@@ -177,9 +179,9 @@ const CSS = `
 @media (min-width:1280px){.eo .eo-grid{column-gap:80px}}
 
 /* ---- scene ---- */
-.eo .world{transition:transform 1.4s cubic-bezier(.65,0,.35,1)}
+.eo .world{transition:transform 1.1s cubic-bezier(.65,0,.35,1)}
 .eo .world.aim{transform:translateX(-740px)}
-.eo .car{transition:transform .9s ease-in-out}
+.eo .car{transition:transform .7s ease-in-out}
 .eo .flr{cursor:pointer;outline:none}
 .eo .flr:focus-visible .al{opacity:1;stroke:var(--ink)}
 .eo .dk{rx:0;fill:#000;stroke:none;opacity:var(--offo);transition:opacity .35s;pointer-events:none}
@@ -192,7 +194,7 @@ const CSS = `
 .eo .flr.on .al{opacity:1}
 .eo .link{fill:none;opacity:.55;stroke-width:2.4}
 .eo .scene[data-p="3"] .link,.eo .scene[data-p="4"] .link{opacity:1;stroke-width:3.5}
-.eo .rbar{transform-origin:0 0;transition:transform .9s ease-in-out,fill .4s}
+.eo .rbar{transform-origin:0 0;transition:transform .7s ease-in-out,fill .4s}
 .eo .o{fill:none;stroke:var(--st);stroke-width:1.1;stroke-linejoin:round;stroke-linecap:round}
 .eo rect{rx:0}
 .eo .m{fill:var(--panel)}
@@ -227,7 +229,6 @@ const CSS = `
 .eo .sg{margin:3px 0 0;font-size:calc(var(--u)*1.2);color:var(--ink)}
 .eo .sc .chips{margin-top:calc(var(--u)*.6);gap:calc(var(--u)*.4)}
 .eo .chip{background:var(--c);color:var(--t);border:0;border-radius:3px;padding:calc(var(--u)*.15) calc(var(--u)*.55);font-size:calc(var(--u)*1.05);line-height:1.5}
-@media (prefers-reduced-motion:reduce){.eo *{transition-duration:.01s!important;animation:none!important}}
 `
 
 /* ------------------------------------------------------------------ */
@@ -237,9 +238,11 @@ const CSS = `
 export default function OneRecordEightStages() {
   const [p, setP] = useState(0)
   const [hold, setHold] = useState(false)
-  const [playing, setPlaying] = useState(true)
   const [tick, setTick] = useState(0)
 
+  const [visible, setVisible] = useState(false) // section is on screen
+
+  const sectionRef = useRef<HTMLElement>(null)
   const sceneRef = useRef<SVGSVGElement>(null)
   const stepsRef = useRef<HTMLDivElement>(null)
 
@@ -251,18 +254,36 @@ export default function OneRecordEightStages() {
     go(f)
   }
 
-  /* respect reduced-motion: no auto-advance */
+  /* only run while the section is on screen; restart from stage 1 on first entry */
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false)
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true)
+      return
+    }
+    let seen = false
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        setVisible(entry.isIntersecting)
+        if (entry.isIntersecting && !seen) {
+          seen = true
+          setP(0)
+          setTick((t) => t + 1)
+        }
+      },
+      { threshold: 0.35 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
   }, [])
 
-  /* auto-advance */
+  /* auto-advance: runs while visible, pauses while a floor or card is hovered */
   useEffect(() => {
-    if (!playing || hold) return
+    if (!visible || hold) return
     const t = window.setTimeout(() => go(p < 7 ? p + 1 : 0), GAP)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, hold, playing, tick])
+  }, [p, hold, tick, visible])
 
   /* sync the generated SVG with the current stage */
   useEffect(() => {
@@ -277,7 +298,9 @@ export default function OneRecordEightStages() {
 
   /* line the floors of the building up with the stage cards.
      The text column stays where it is; the drawing is pushed down so that
-     floor 1 starts at the top of card 1. The column gap is not touched. */
+     floor 1 starts at the top of card 1. The column gap is not touched.
+     Re-measured after web fonts load, because on a live host the fonts
+     arrive late and shift the layout. */
   useEffect(() => {
     const align = () => {
       const sv = sceneRef.current
@@ -299,6 +322,7 @@ export default function OneRecordEightStages() {
       st.style.setProperty('--rh', FH * k + 'px')
     }
     align()
+    document.fonts?.ready.then(align)
     const observer = new ResizeObserver(align)
     if (sceneRef.current) observer.observe(sceneRef.current)
     if (stepsRef.current) observer.observe(stepsRef.current)
@@ -329,22 +353,34 @@ export default function OneRecordEightStages() {
       jump(i)
     }
   }
-
-  /* pause auto-advance while a mouse is over the drawing or the list */
-  const hoverProps = {
-    onPointerEnter: (e: React.PointerEvent) => {
-      if (e.pointerType === 'mouse') setHold(true)
-    },
-    onPointerLeave: (e: React.PointerEvent) => {
-      if (e.pointerType === 'mouse') setHold(false)
-    },
+  
+  const onWorldOver = (e: React.PointerEvent<SVGGElement>) => {
+    if (e.pointerType !== 'mouse') return
+    const f = (e.target as Element).closest('.flr')
+    if (f) {
+      setP(Number(f.getAttribute('data-i')))
+      setHold(true)
+    } else {
+      setHold(false)
+    }
+  }
+  const onWorldLeave = (e: React.PointerEvent<SVGGElement>) => {
+    if (e.pointerType === 'mouse') setHold(false)
+  }
+  const onCardEnter = (e: React.PointerEvent, i: number) => {
+    if (e.pointerType !== 'mouse') return
+    setP(i)
+    setHold(true)
+  }
+  const onCardLeave = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse') setHold(false)
   }
 
   const b0 = p < 4 ? 0 : 4
   const tabs = ['While you build - PIM', 'After you build - AIM']
 
   return (
-    <section id="eight-stages" className="eo bg-black px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24 2xl:px-0">
+    <section ref={sectionRef} id="eight-stages" className="eo bg-black px-5 py-20 text-white sm:px-8 lg:px-12 lg:py-24 2xl:px-0">
       <style>{CSS}</style>
 
       <div className="eo-grid mx-auto w-full max-w-[1600px]">
@@ -366,7 +402,6 @@ export default function OneRecordEightStages() {
           aria-label={`Stage ${p + 1}, ${S[p][0]}: ${S[p][3]}`}
           data-p={p}
           style={{ '--ph': `var(--${col})` } as CSSProperties}
-          {...hoverProps}
         >
           <defs>
             <pattern id="eo-sec" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -376,19 +411,24 @@ export default function OneRecordEightStages() {
               <path d="M2 3h4M9 8h3M7 1l2 2" stroke="var(--mute)" strokeWidth="1" opacity=".5" fill="none" />
             </pattern>
           </defs>
-          <g
-            className={`o world${p >= 4 ? ' aim' : ''}`}
-            onClick={onWorldClick}
-            onKeyDown={onWorldKey}
-            dangerouslySetInnerHTML={{ __html: WORLD_HTML }}
-          />
+          {/* the outer translate moves the whole building to the right */}
+          <g transform="translate(24 0)">
+            <g
+              className={`o world${p >= 4 ? ' aim' : ''}`}
+              onClick={onWorldClick}
+              onKeyDown={onWorldKey}
+              onPointerOver={onWorldOver}
+              onPointerLeave={onWorldLeave}
+              dangerouslySetInnerHTML={{ __html: WORLD_HTML }}
+            />
+          </g>
           <g style={{ stroke: 'none' }}>
             <rect x="0" y="617" width="640" height="3" style={{ fill: 'var(--line)' }} />
             <rect className="rbar" x="0" y="617" width="640" height="3" style={{ transform: `scaleX(${(p + 1) / 8})`, fill: `var(--${col})` }} />
           </g>
         </svg>
 
-        <div className="info" {...hoverProps}>
+        <div className="info">
           <div className="tabs">
             {tabs.map((label, i) => (
               <button
@@ -417,6 +457,8 @@ export default function OneRecordEightStages() {
                   style={{ '--c': `var(--${c})`, '--t': `var(--t${c[0]})` } as CSSProperties}
                   onClick={() => jump(i)}
                   onKeyDown={(e) => onStepKey(e, i)}
+                  onPointerEnter={(e) => onCardEnter(e, i)}
+                  onPointerLeave={onCardLeave}
                 >
                   <h3>{s[0]}</h3>
                   <p className="sg">{s[1]}</p>

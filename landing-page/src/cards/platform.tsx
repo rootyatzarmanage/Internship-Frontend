@@ -585,7 +585,7 @@ const sheetCss = `
   .bp-list { grid-area: list; }
   @media (min-width: 1024px) {
     .bp-wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "head sheet" "list sheet"; grid-template-rows: auto 1fr; column-gap: 64px; row-gap: 0; align-items: start; }
-    .bp-sheet { align-self: center; }
+    .bp-sheet { align-self: center; margin-top: 200px }
     .bp-list { margin-top: 32px; }
   }
   @media (min-width: 1280px) { .bp-wrap { column-gap: 80px; } }
